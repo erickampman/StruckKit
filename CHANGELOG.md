@@ -5,6 +5,11 @@ All notable changes to StruckKit. Versions follow the git tags; the format is
 
 ## [Unreleased]
 
+### Fixed
+
+- macOS: after the editor was dragged to a display with a different scale (a Retina and a
+  non-Retina screen), it kept its old look until clicked. It now redraws once the move settles.
+
 ## [0.9.2] - 2026-12-08
 
 No changes; released with the other products at 0.9.2.
