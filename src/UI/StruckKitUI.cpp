@@ -36,6 +36,7 @@
 #include "GroupBox.hpp"
 #include "HeaderButton.hpp"
 #include "HelpButton.hpp"
+#include "uw/dgl/VersionText.hpp"  // uw-core: the version in the header
 #include "uw/dgl/HelpWindow.hpp"   // uw-core: the help page in its own window
 #include "Knob.hpp"
 #include "Logo.hpp"
@@ -576,6 +577,12 @@ protected:
             text(fTitleX, 20 * s, "StruckKit", nullptr);
             fillColor(Color(150, 154, 162)); fontSize(12 * s);
             text(fTitleX + 112 * s, 22 * s, "modal drum kit", nullptr);
+            // The version (uw-core's cmake/UwVersion.cmake), after the subtitle and before the
+            // header's buttons: a dev build shows its commit.
+            const float versionLimit = static_cast<float>(fSaveButton->getAbsoluteX()) - 12 * s;
+            DGL_NAMESPACE::uwversion::drawAfter(*this, fTitleX + 112 * s, 22 * s, "modal drum kit",
+                                                "v" STRUCKKIT_VERSION_DISPLAY, 11 * s, 10 * s, versionLimit,
+                                                Color(110, 114, 122));
         }
     }
     void onResize(const ResizeEvent& ev) override { UI::onResize(ev); layout(); }
