@@ -40,3 +40,16 @@
 ## M3: Later
 - [x] Raw CLAP entry point (DPF as GUI only) for MIDI 2.0 velocity and note-expression support (`src/plugin.cpp`)
 - [x] Move onto the DPF fork (erickampman/DPF) with own DGL_NAMESPACE (2026-10-23)
+
+## Stability (2026-12-27)
+The review, its evidence and its limits: [STABILITY.md](STABILITY.md).
+
+### Fixes
+- [ ] `ModalBank` and `ResonatorBank`: a floor under the mode frequency, or `double` coefficients and state as in StruckSynth, so a new drum can't reach the unstable region
+- [ ] `FinalModule`: treat a non-finite input as 0 and clear the DC blocker's state; add a reset procedure that clears it too
+
+### Unit tests
+- [ ] Poles: every mode of every drum, at both ends of every knob, is strictly inside the circle at 48, 96 and 192 kHz (`ModalBank` and `ResonatorBank`)
+- [ ] Render sweep: every mapped note at the knobs' extremes stays finite and ends quieter than it began, at 48 and 192 kHz
+- [ ] Cymbal: with cascade and contact at full, total energy never rises after the strike
+- [ ] Non-finite input: feed `FinalModule` NaN and infinity, then a sine; the output is finite throughout and the sine comes back
