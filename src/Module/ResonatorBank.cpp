@@ -119,3 +119,11 @@ bool ResonatorBank::isSilent(float threshold) const {
         if (std::fabs(mY1[i]) > threshold || std::fabs(mY2[i]) > threshold) return false;
     return true;
 }
+
+double ResonatorBank::modePoleRadius(int i) const {
+    if (i < 0 || i >= mCount) return 0.0;
+    // Poles: z^2 - a1 z - a2 = 0. A complex pair has radius sqrt(-a2); real ones are checked apart.
+    const double a1 = mA1[i], a2 = mA2[i], d = a1 * a1 + 4.0 * a2;
+    if (d < 0.0) return std::sqrt(-a2);
+    return 0.5 * (std::fabs(a1) + std::sqrt(d));
+}

@@ -9,13 +9,23 @@ conditions, and what is planned about it. Reviewed 2026-12-27 at `3498e63`. The 
 - **Can become unstable: not found.** No drum reaches the frequencies where its resonators would fail.
 - Measured: 24 notes (36 to 59) with 6 knob settings each, both extremes included, at 48 and 192 kHz. All 288 hits stayed
   finite and died away.
-- The shared weakness is still in the code, so a new, lower drum could expose it. That is what the tests are for.
+- The shared weakness in `ModalBank` was fixed on 2026-12-27, along with the output stage keeping a NaN. The cymbals'
+  `ResonatorBank` still runs in `float`, which is safe while no cymbal has a mode below 10 Hz; a test checks that.
 
 "Unstable" here means a pole outside the unit circle, a feedback loop with gain above 1, or state that
 grows although every fixed setting is stable. "Measured" means the project's own source was compiled and run;
 "by reading" means it was not.
 
-## The modal bank at very low frequencies
+## The modal bank at very low frequencies (fixed)
+
+**Fixed 2026-12-27.** The coefficients and the state are now `double`. The design radius is capped at 0.9999995,
+which keeps `1 - a1 - a2` at 2.5e-13 or more at any frequency, hundreds of times what rounding a `double` can move
+it, so no setting, note or preset can put a pole on or outside the circle. `test/pm_stability_test.cpp` sweeps
+0.1 to 40 Hz, and the same seven octaves lower, at the four rates below. The cost is about 30% more in the bank:
+0.14% of a core instead of 0.11% for 64 modes at 48 kHz (Apple silicon). Ordinary notes keep their level. Rounding
+had also put low modes very slightly out of tune, so a long render drifts apart from the old one in phase.
+
+What follows describes the `float` bank, up to 0.9.5.
 
 `src/Module/ModalBank.cpp` runs each mode as `y = g*x + a1*y1 + a2*y2`, with `a1 = 2 r cos(w)` and
 `a2 = -r*r`. The design radius `r` is below 1, but the coefficients are stored as `float`. At a very low `w` the
@@ -40,7 +50,11 @@ sit far above 5 Hz too. The cymbals use `src/Module/ResonatorBank.cpp`, which ha
 T60 of at most 6 s. The render sweep found no growth in either. `ModalBank` here keeps a ringing mode's amplitude over a
 retune (`retuneState()`); vibrato up to audio rate made no mode grow.
 
-## NaN stays in the output stage
+## NaN stays in the output stage (fixed)
+
+**Fixed 2026-12-27.** The output stage turns a non-finite sample into silence and empties its DC blocker, and it has
+a reset procedure that does the same. `ModalBank` clears a NaN from its state at the end of each block, so one bad sample
+costs a block rather than the instrument. What follows describes 0.9.5.
 
 `src/Module/FinalModule.cpp` has a DC blocker (stable, pole about 10 Hz) and a limiter. The limiter bounds
 large values, but NaN passes through it. The DC blocker comes first and keeps what it is given: an infinity turns
@@ -52,30 +66,19 @@ deactivates and reactivates the plugin, which rebuilds the voices. No setting wa
 
 | Part | Verdict | Why |
 |---|---|---|
-| Modal bank (snare, toms, hand drums, percussion) | Stable as used | Would fail below about 5 Hz at 192 kHz; no drum goes there |
-| Cymbal resonators (`ResonatorBank`) | Stable as used | Same recursion, same condition |
+| Modal bank (snare, toms, hand drums, percussion) | Stable | `double` since 2026-12-27; see above |
+| Cymbal resonators (`ResonatorBank`) | Stable as used | Still `float`. The lowest mode the knobs can reach is at 105 Hz (crash 1), and the float poles are inside from 10 Hz up at 48, 96 and 192 kHz |
 | Cymbal cascade and hat contact | Bounded in the sweep | Written to move or remove energy, not add it |
 | Snare wires | Stable | `double`, strands far below the integrator's limit; grains decay |
 | Kicks | No feedback | Decaying sines |
-| Final DC blocker and limiter | Stable, but keeps NaN | See above |
+| Final DC blocker and limiter | Stable; clears NaN since 2026-12-27 | See above |
 | Slew limiters | Stable | Bounded steps toward the target. They recover after a NaN input |
 | Low-pass (`LPFilterModule`) | Not in the signal path | `buildDefaultPatch()` never connects it |
 
-## Fixes proposed
-
-1. `ModalBank` and `ResonatorBank`: a floor under the mode frequency, or `double` coefficients and state as in StruckSynth, so a new drum can't reach the unstable region.
-2. `FinalModule`: treat a non-finite input as 0 and clear the DC blocker's state; add a reset procedure that clears it too.
-
-## Unit tests proposed
-
-1. Poles: every mode of every drum, at both ends of every knob, is strictly inside the circle at 48, 96 and 192 kHz (`ModalBank` and `ResonatorBank`).
-2. Render sweep: every mapped note at the knobs' extremes stays finite and ends quieter than it began, at 48 and 192 kHz.
-3. Cymbal: with cascade and contact at full, total energy never rises after the strike.
-4. Non-finite input: feed `FinalModule` NaN and infinity, then a sine; the output is finite throughout and the sine comes back.
+Fixes, tests and what is still open: the "Stability" section of [MILESTONES.md](MILESTONES.md).
 
 ## Limits of this review
 
 - Sweeps sample the settings; they don't prove every combination safe.
 - The builds were Apple clang on arm64. Rounding, and so the exact notes that fail, can differ with another
   compiler, with fused multiply-add, or on x86.
-- The cymbal's lowest mode wasn't worked out; its safety rests on the render sweep.

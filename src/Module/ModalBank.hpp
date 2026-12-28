@@ -91,19 +91,26 @@ public:
     // reports what the resonator is actually doing, including any clamping.
     float modeT60(int i) const;
 
+    // Mode i's largest pole radius, from the coefficients as stored. Below 1, the mode dies away.
+    double modePoleRadius(int i) const;
+
 private:
     void recomputeIfDirty();
-    void retuneState(int i, float oldA1, float oldA2);
+    void retuneState(int i, double oldA1, double oldA2);
     void flushDenormals();
 
     // Structure-of-arrays so the mode loop can vectorize. Left scalar for now:
     // correctness first, and the whole working set is ~2KB, well inside L1.
     // Revisit only if the benchmark says to.
-    alignas(16) float mA1  [kMaxModes];
-    alignas(16) float mA2  [kMaxModes];
+    //
+    // The recursion is in double. In float, a very low mode's two poles (both close to 1) round to
+    // two real ones, one of them outside the unit circle, and the mode grows into NaN: up to 1.3 Hz
+    // at 48 kHz and 5 Hz at 192 kHz. See STABILITY.md.
+    alignas(16) double mA1  [kMaxModes];
+    alignas(16) double mA2  [kMaxModes];
     alignas(16) float mGain[kMaxModes];
-    alignas(16) float mY1  [kMaxModes];
-    alignas(16) float mY2  [kMaxModes];
+    alignas(16) double mY1  [kMaxModes];
+    alignas(16) double mY2  [kMaxModes];
     alignas(16) float mPanL[kMaxModes];
     alignas(16) float mPanR[kMaxModes];
 

@@ -61,6 +61,10 @@ public:
     int  modeCount() const { return mCount; }
     bool isSilent(float threshold) const;
 
+    // Mode i's largest pole radius, from the float coefficients as stored. Below 1, it dies away.
+    // Float is safe here only because no cymbal mode is below 10 Hz (see STABILITY.md).
+    double modePoleRadius(int i) const;
+
 private:
     void computeCoefficients(int i);
 

@@ -28,7 +28,7 @@ constexpr float kDenormalFloor = 1e-20f;
 constexpr double kNyquistMargin = 0.98;
 
 // Upper bound on pole radius. Must admit the full DecayT60 range (60 s) at
-// every supported sample rate while keeping r*r safely below 1.0 in float.
+// every supported sample rate while keeping r*r safely below 1.0.
 constexpr double kMaxPoleRadius = 0.9999995;
 
 inline float clampf(float v, float lo, float hi) {
@@ -181,13 +181,21 @@ float ModalBank::modeT60(int i) const {
     return (float)(-kLn1000 / (std::log(r) * mSampleRate));
 }
 
+double ModalBank::modePoleRadius(int i) const {
+    if (i < 0 || i >= mModeCount) return 0.0;
+    // Poles: z^2 - a1 z - a2 = 0. A complex pair has radius sqrt(-a2); real ones are checked apart.
+    const double d = mA1[i] * mA1[i] + 4.0 * mA2[i];
+    if (d < 0.0) return std::sqrt(-mA2[i]);
+    return 0.5 * (std::fabs(mA1[i]) + std::sqrt(d));
+}
+
 void ModalBank::recomputeIfDirty() {
     if (!mDirty) return;
     mDirty = false;
 
     // Coefficients the bank is ringing on right now, so the state can be carried across the
     // retune (see retuneState below).
-    float oldA1[kMaxModes], oldA2[kMaxModes];
+    double oldA1[kMaxModes], oldA2[kMaxModes];
     const int oldCount = mModeCount;
     std::copy_n(mA1, oldCount, oldA1);
     std::copy_n(mA2, oldCount, oldA2);
@@ -248,12 +256,13 @@ void ModalBank::recomputeIfDirty() {
         // Strictly inside the unit circle, but only just. The previous bound
         // of 0.99999 silently capped T60 at 14.4 s at 48 kHz while
         // setDecayT60 accepts 60 — every long decay was quietly truncated.
-        // This bound admits T60 up to ~288 s at 48 kHz, and r*r stays several
-        // float ULPs below 1.0 even at 192 kHz.
+        // This bound admits T60 up to ~288 s at 48 kHz. It also keeps the poles
+        // inside at any frequency: 1 - a1 - a2 is at least (1 - r)^2 = 2.5e-13,
+        // hundreds of times what rounding a double can move it.
         r = std::min(r, kMaxPoleRadius);
 
-        mA1[i] = (float)( 2.0 * r * std::cos(w) );
-        mA2[i] = (float)( -r * r );
+        mA1[i] = 2.0 * r * std::cos(w);
+        mA2[i] = -r * r;
 
         // Excitation position. Striking at a node of mode i cancels it; the
         // classic case is p = 0.5 killing every even mode of a string, which
@@ -314,7 +323,7 @@ void ModalBank::recomputeIfDirty() {
 // downward pitch glide would pump energy into a ringing bank (+2.6 dB for the 35% glide a tom
 // uses). Instead, recover A cos(theta) with the old (w, r) and rebuild y2 for the new ones, keeping
 // y1. Amplitude and phase are then continuous, and the bank can be retuned while it rings.
-void ModalBank::retuneState(int i, float oldA1, float oldA2) {
+void ModalBank::retuneState(int i, double oldA1, double oldA2) {
     if (mY1[i] == 0.0f && mY2[i] == 0.0f) return;
     if (oldA2 >= 0.0f || mA2[i] >= 0.0f) return;   // a muted mode on either side: nothing to map
 
@@ -327,13 +336,15 @@ void ModalBank::retuneState(int i, float oldA1, float oldA2) {
 
     const double y1 = (double)mY1[i];
     const double aCos = (y1 * cOld - rOld * (double)mY2[i]) / sOld;   // A cos(theta)
-    mY2[i] = (float)((y1 * cNew - aCos * sNew) / rNew);
+    mY2[i] = (y1 * cNew - aCos * sNew) / rNew;
 }
 
 void ModalBank::flushDenormals() {
     for (int i = 0; i < mModeCount; ++i) {
-        if (std::fabs(mY1[i]) < kDenormalFloor) mY1[i] = 0.0f;
-        if (std::fabs(mY2[i]) < kDenormalFloor) mY2[i] = 0.0f;
+        // Written so that NaN, which compares false, is cleared too: a bad excitation sample
+        // then costs one block, not the mode.
+        if (!(std::fabs(mY1[i]) >= kDenormalFloor)) mY1[i] = 0.0;
+        if (!(std::fabs(mY2[i]) >= kDenormalFloor)) mY2[i] = 0.0;
     }
 }
 
@@ -358,12 +369,12 @@ void ModalBank::processBlock(const float* excitation, float* outL, float* outR, 
         // across samples, but modes are fully independent, so this is the loop
         // a compiler can widen.
         for (int i = 0; i < modes; ++i) {
-            const float y = mGain[i] * x + mA1[i] * mY1[i] + mA2[i] * mY2[i];
+            const double y = (double)(mGain[i] * x) + mA1[i] * mY1[i] + mA2[i] * mY2[i];
             mY2[i] = mY1[i];
             mY1[i] = y;
 
-            accL += y * mPanL[i];
-            accR += y * mPanR[i];
+            accL += (float)y * mPanL[i];
+            accR += (float)y * mPanR[i];
         }
 
         outL[s] = accL;

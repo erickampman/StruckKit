@@ -456,6 +456,10 @@ target_link_libraries(pm-modroute-test PRIVATE pm_framework)
 add_executable(pm-voicemanager-test test/pm_voicemanager_test.cpp)
 target_link_libraries(pm-voicemanager-test PRIVATE pm_framework)
 
+# Poles inside the unit circle, long low rings, and NaN clearing (STABILITY.md).
+add_executable(pm-stability-test test/pm_stability_test.cpp)
+target_link_libraries(pm-stability-test PRIVATE pm_framework)
+
 add_executable(pm-drumkit-test test/pm_drumkit_test.cpp)
 target_link_libraries(pm-drumkit-test PRIVATE pm_framework)
 
@@ -478,7 +482,7 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang|AppleClang")
     endif()
     # tests that pull in vendored headers → relaxed (unused params in inline methods).
     foreach(t pm-module-test pm-sinosc-test pm-ifscore-test pm-adsr-test pm-modules-test pm-factory-test
-              pm-voice-test pm-voicemanager-test pm-modroute-test pm-drumkit-test pm-modalbank-test pm-drumkit-render pm-snare-test)
+              pm-voice-test pm-voicemanager-test pm-stability-test pm-modroute-test pm-drumkit-test pm-modalbank-test pm-drumkit-render pm-snare-test)
         target_compile_options(${t} PRIVATE -Wall -Wno-unknown-pragmas -Wno-unused-parameter)
     endforeach()
 endif()
@@ -513,6 +517,9 @@ set_tests_properties(pm-modroute PROPERTIES PASS_REGULAR_EXPRESSION "ALL PASS")
 
 add_test(NAME pm-voicemanager COMMAND pm-voicemanager-test)
 set_tests_properties(pm-voicemanager PROPERTIES PASS_REGULAR_EXPRESSION "ALL PASS")
+
+add_test(NAME pm-stability COMMAND pm-stability-test)
+set_tests_properties(pm-stability PROPERTIES PASS_REGULAR_EXPRESSION "ALL PASS")
 
 add_test(NAME pm-drumkit COMMAND pm-drumkit-test)
 set_tests_properties(pm-drumkit PROPERTIES PASS_REGULAR_EXPRESSION "ALL PASS")

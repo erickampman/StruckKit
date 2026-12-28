@@ -45,11 +45,13 @@
 The review, its evidence and its limits: [STABILITY.md](STABILITY.md).
 
 ### Fixes
-- [ ] `ModalBank` and `ResonatorBank`: a floor under the mode frequency, or `double` coefficients and state as in StruckSynth, so a new drum can't reach the unstable region
-- [ ] `FinalModule`: treat a non-finite input as 0 and clear the DC blocker's state; add a reset procedure that clears it too
+- [x] `ModalBank`: coefficients and state in `double` (2026-12-27), so a new, lower drum can't reach the unstable region
+- [x] `ResonatorBank`: left in `float`. Its lowest reachable mode is at 105 Hz, and the unit test fails if one falls below 10 Hz
+- [x] `FinalModule`: a non-finite sample becomes silence and empties the DC blocker; a reset procedure empties it too (2026-12-27)
 
 ### Unit tests
-- [ ] Poles: every mode of every drum, at both ends of every knob, is strictly inside the circle at 48, 96 and 192 kHz (`ModalBank` and `ResonatorBank`)
-- [ ] Render sweep: every mapped note at the knobs' extremes stays finite and ends quieter than it began, at 48 and 192 kHz
+In `test/pm_stability_test.cpp` (ctest `pm-stability`). It fails on the 0.9.5 bank and output stage.
+- [x] Poles: every `ModalBank` mode from under 0.001 to 40 Hz, and every `ResonatorBank` mode from 10 to 40 Hz, is strictly inside the circle
+- [x] Render sweep: every mapped note with every knob at either end stays finite and ends quieter than it began, at 48 and 192 kHz
 - [ ] Cymbal: with cascade and contact at full, total energy never rises after the strike
-- [ ] Non-finite input: feed `FinalModule` NaN and infinity, then a sine; the output is finite throughout and the sine comes back
+- [x] Non-finite input: feed `FinalModule` NaN and infinity, then a sine; the output is finite throughout and the sine comes back
