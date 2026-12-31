@@ -425,6 +425,15 @@ void plug_on_main_thread(const clap_plugin_t* plugin) {
     }
 }
 
+// Output trim, -4.0 dB: brings the synths to about the same loudness, -18 dBFS RMS over the
+// loudest 400 ms of its kick and snare (it measured -14.0).
+// After Master, so presets and saved projects move with it.
+static constexpr float kOutputTrim = 0.6310f;
+
+static void applyOutputTrim(float* left, float* right, uint32_t frames) {
+    for (uint32_t i = 0; i < frames; ++i) { left[i] *= kOutputTrim; right[i] *= kOutputTrim; }
+}
+
 clap_process_status plug_process(const clap_plugin_t* plugin, const clap_process_t* process) {
     Plugin* p = self(plugin);
 
@@ -478,6 +487,7 @@ clap_process_status plug_process(const clap_plugin_t* plugin, const clap_process
     }
 
     for (; nextEvent < numEvents; ++nextEvent) processEvent(p, in->get(in, nextEvent));
+    applyOutputTrim(left, right, frames);
 
     return CLAP_PROCESS_CONTINUE;
 }
