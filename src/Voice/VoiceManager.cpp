@@ -18,6 +18,7 @@ VoiceManager::VoiceManager(double sampleRate, uint32_t blockSize)
 
 void VoiceManager::initialize(double sampleRate) {
 //    LOG_VM("VoiceManager::initialize entrypoint");
+    fadeOut.setSampleRate(sampleRate);
     referenceVoice = std::make_unique<Voice>(sampleRate);
 	voices.reserve(MaxVoices);
 	for (size_t i = 0; i < MaxVoices; ++i) {
@@ -45,6 +46,8 @@ void VoiceManager::reset() {
     pedalSustainedVoiceIDs.clear();
     allNotesOff();
     for (auto& voice : voices) {
+        fadeOutVoice(*voice);
+        voice->voiceStateManager.silence();   // also drops a drum still waiting for a stolen voice
         voice->reset();
     }
     sharedStateRegistry.reset();   // soft reset: clears state, keeps objects alive
@@ -116,6 +119,7 @@ void VoiceManager::handleMIDIMessage(const pm::UmpMessage& message) {
                 bool newState = message.ccData >= (UINT32_MAX / 2u + 1u);
                 handleSustainPedalChange(newState);
             }
+            if (message.ccIndex == 120) { allSoundOffOnChannel(message.group, message.channel); return; }
             break;
 		default:
 			break;
@@ -266,6 +270,28 @@ void VoiceManager::panic() {
     }
 }
 
+// A voice about to be cut off mid-ring: its last output slides to zero instead of jumping there.
+void VoiceManager::fadeOutVoice(Voice& voice) {
+    fadeOut.start(voice.lastLeft, voice.lastRight);
+    voice.lastLeft = voice.lastRight = 0.0f;
+}
+
+// CC 120. Silences the channel's drums at once, however long they would have rung. The modules that
+// make or hold sound are reset, so none of it comes back with the next hit. The state the voices
+// share (choke groups, hit counts) stays: drums on other channels are still using it.
+void VoiceManager::allSoundOffOnChannel(uint8_t group, uint8_t channel) {
+    for (auto& voice : voices) {
+        if (!voice->voiceStateManager.holdsNoteOnChannel(group, channel)) continue;
+        // Pedal-up must not send it a note-off for a note it no longer has.
+        pedalSustainedVoiceIDs.erase(std::remove(pedalSustainedVoiceIDs.begin(), pedalSustainedVoiceIDs.end(), voice->id),
+                                     pedalSustainedVoiceIDs.end());
+        fadeOutVoice(*voice);
+        voice->voiceStateManager.silence();
+        for (const AUParameterAddress address : { drumKit1Address, finalAddress })
+            if (Module* module = voice->getModule(address)) module->reset();
+    }
+}
+
 void VoiceManager::drainCommandQueue()
 {
     VoiceCommand cmd;
@@ -327,8 +353,11 @@ void VoiceManager::process(uint32_t frameCount, float *left, float *right)
 
         if (active) {
             v->process(frameCount, left, right);
+        } else {
+            v->lastLeft = v->lastRight = 0.0f;
         }
 	}
+    fadeOut.process(frameCount, left, right);
 }
 
 //uint32_t VoiceManager::activeCount() {
@@ -635,6 +664,7 @@ void VoiceManager::clearInput(AUParameterAddress address)
 void VoiceManager::updateSampleRate(double newSampleRate) {
     moduleFactory->updateSampleRate(newSampleRate); // if needed
 
+    fadeOut.setSampleRate(newSampleRate);
     referenceVoice->updateSampleRate(newSampleRate);
     for (auto& voice : voices) {
         voice->updateSampleRate(newSampleRate);

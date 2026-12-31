@@ -14,6 +14,7 @@
 
 #include "ModuleFactory.hpp"
 #include "Voice.hpp"
+#include "FadeOut.hpp"
 #include "PitchConverter.hpp"
 #include "ModuleSharedState.hpp"
 #include "ConnectionCommandQueue.hpp"
@@ -58,6 +59,7 @@ public:
 	void noteOff(const pm::UmpMessage& msg);
 	void allNotesOff();
     void panic();
+    void allSoundOffOnChannel(uint8_t group, uint8_t channel);   // CC 120
 
     // Sustain pedal
     void handleSustainPedalChange(bool newState);
@@ -114,6 +116,10 @@ private:
     // render thread drains them at the top of process().
     ConnectionCommandQueue<1024> commandQueue;
     void drainCommandQueue();
+
+    // Smooths the cut when reset() or All Sound Off silences voices at once.
+    FadeOut fadeOut;
+    void fadeOutVoice(Voice& voice);
 
 	Voice* findFreeVoice();
 	Voice* stealVoice(const pm::UmpMessage& msg);

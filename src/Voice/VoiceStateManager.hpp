@@ -48,6 +48,10 @@ public:
     void process(uint32_t frameCount, Voice *voice, float *outLeft, float *outRight);
 
     VoiceState getState() { return state; }
+    // Is this voice sounding, holding or about to play a note of this group/channel?
+    bool holdsNoteOnChannel(uint8_t group, uint8_t channel) const;
+    // All Sound Off: drop every note at once and go Inactive. The caller silences the modules.
+    void silence();
     inline const char* stateString() const;
     
 private:
