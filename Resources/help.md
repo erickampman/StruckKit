@@ -203,7 +203,7 @@ The muted triangle stops a ringing open one, as a hand closing on it does.
 ::: {.callout .callout-note .card}
 ## Master {#master}
 Level is on the left; Map sits above Voices on the right.
-- **Level**: the output level of the whole kit, from silence (0.00) to twice the default (2.00). Default 1.00. At 1.00, a full-velocity kick or snare peaks at about −7 dBFS, which leaves room for several drums at once.
+- **Level**: the output level of the whole kit, from silence (0.00) to twice the default (2.00). Default 1.00. At 1.00, a full-velocity kick or snare peaks at about −9 dBFS, which leaves room for several drums at once.
 - **Map**: which note plays which drum, **StruckKit** or **GM** (see [The Kit](#kit)). The legend changes to match.
 - **Voices**: how many drums can sound at once: **10**, **16** (the default), **20** or **32**. Past that, the oldest one still ringing is cut off for the new hit. 16 is enough for rolls under ringing crashes; raise it if long cymbals get cut short in busy parts.
 

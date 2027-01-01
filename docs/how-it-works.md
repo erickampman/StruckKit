@@ -16,8 +16,8 @@ kit from one instance.
 from PolygraphModularUnified's `DrumKit`, the drums are physical models voiced for an authentic
 acoustic sound rather than to match PMU.
 
-**Output.** The drums are summed, then a fixed output trim of −4.0 dB (`kOutputTrim` in
-`src/plugin.cpp`), after Master, brings StruckKit to the level the synths share: about −18 dBFS RMS
+**Output.** The drums are summed, then a fixed output trim of −6.0 dB (`kOutputTrim` in
+`src/plugin.cpp`), after Master, brings StruckKit to the level the synths share: about −20 dBFS RMS
 over the loudest 400 ms of its kick and snare at velocity 100.
 
 **Key map** (Master panel): **StruckKit** — two octaves repeating every 24 notes: the kit on 36–47,

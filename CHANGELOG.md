@@ -9,8 +9,8 @@ All notable changes to StruckKit. Versions follow the git tags; the format is
 
 - The editor's knobs are flat: a solid cap with a pointer, and a ring in the panel's colour that
   shows the value.
-- The output is 4.0 dB quieter, so the synths play at about the same level: about −18 dBFS RMS for
-  its kick and snare at velocity 100. Presets and saved projects come out 4.0 dB quieter too.
+- The output is 6.0 dB quieter, so the synths play at about the same level: about −20 dBFS RMS for
+  its kick and snare at velocity 100. Presets and saved projects come out 6.0 dB quieter too.
 
 ### Fixed
 
